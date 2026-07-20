@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The Jar — вивід комісій Uniswap через спалення UNI</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800;900&family=IBM+Plex+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0908;
+    --bg-1:#141110;
+    --bg-2:#1c1815;
+    --border:#2e2721;
+    --border-hot:#4a2c1a;
+    --text:#f3ece1;
+    --text-dim:#a99a89;
+    --text-faint:#6f6357;
+    --ember-1:#ff4d1c;
+    --ember-2:#ff9432;
+    --ember-3:#ffc36b;
+    --ok:#6fd98a;
+    --bad:#ff5c5c;
+    --mono:'IBM Plex Mono',ui-monospace,monospace;
+    --disp:'Big Shoulders Display',sans-serif;
+  }
+  *{box-sizing:border-box;}
+  html,body{margin:0;padding:0;}
+  body{
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(255,77,28,.10), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 100% 0%, rgba(255,148,50,.06), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--mono);
+    font-size:14px;
+    line-height:1.5;
+    min-height:100vh;
+  }
+  a{color:var(--ember-2);}
+  ::selection{background:var(--ember-1);color:#0b0908;}
+
+  .wrap{max-width:1080px;margin:0 auto;padding:0 20px 80px;}
+
+  /* ---------- NAV ---------- */
+  nav{
+    display:flex;align-items:center;justify-content:space-between;
+    padding:18px 20px;border-bottom:1px solid var(--border);
+    max-width:1080px;margin:0 auto;
+    gap:12px;flex-wrap:wrap;
+  }
+  .brand{display:flex;align-items:center;gap:10px;font-family:var(--disp);font-weight:900;font-size:22px;letter-spacing:.02em;}
+  .brand .flame{filter:drop-shadow(0 0 8px rgba(255,120,40,.6));}
+  .brand small{display:block;font-family:var(--mono);font-weight:500;font-size:10.5px;color:var(--text-faint);letter-spacing:.08em;text-transform:uppercase;margin-top:-2px;}
+  .nav-links{display:flex;gap:16px;font-size:12.5px;color:var(--text-dim);}
+  .nav-links a{color:var(--text-dim);text-decoration:none;border-bottom:1px solid transparent;}
+  .nav-links a:hover{color:var(--ember-3);border-color:var(--ember-3);}
+
+  .btn{
+    font-family:var(--mono);font-weight:600;font-size:13px;
+    border:1px solid var(--border-hot);background:var(--bg-2);color:var(--text);
+    padding:10px 16px;border-radius:3px;cursor:pointer;
+    transition:border-color .15s, background .15s, transform .05s;
+  }
+  .btn:hover{border-color:var(--ember-2);background:#221b16;}
+  .btn:active{transform:translateY(1px);}
+  .btn-hot{
+    background:linear-gradient(135deg,var(--ember-1),#c93610);
+    border:none;color:#fff5ec;font-weight:700;
+  }
+  .btn-hot:hover{filter:brightness(1.1);}
+  .btn:disabled{opacity:.4;cursor:not-allowed;filter:none;}
+  .btn-sm{padding:6px 10px;font-size:11.5px;}
+
+  #wallet-badge{font-size:12px;color:var(--ok);border:1px solid #234a2e;background:#111a13;padding:9px 12px;border-radius:3px;}
+
+  /* ---------- HERO ---------- */
+  header.hero{padding:56px 0 36px;border-bottom:1px solid var(--border);}
+  h1{
+    font-family:var(--disp);font-weight:900;font-size:clamp(34px,6vw,58px);
+    line-height:.95;letter-spacing:.005em;margin:0 0 14px;
+    background:linear-gradient(120deg,#fff 10%,var(--ember-3) 60%,var(--ember-1) 100%);
+    -webkit-background-clip:text;background-clip:text;color:transparent;
+  }
+  .lede{max-width:620px;color:var(--text-dim);font-size:14.5px;margin-bottom:28px;}
+  .lede b{color:var(--text);}
+
+  .stat-row{display:grid;grid-template-columns:repeat(auto-fit,minmax(160px,1fr));gap:1px;background:var(--border);border:1px solid var(--border);}
+  .stat{background:var(--bg-1);padding:16px 18px;}
+  .stat .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.08em;color:var(--text-faint);margin-bottom:6px;}
+  .stat .v{font-family:var(--disp);font-weight:800;font-size:24px;color:var(--text);}
+  .stat .v.ember{color:var(--ember-2);}
+  .stat .sub{font-size:11px;color:var(--text-faint);margin-top:3px;}
+
+  /* ---------- SECTIONS ---------- */
+  section{padding:44px 0;border-bottom:1px solid var(--border);}
+  .section-head{display:flex;align-items:baseline;justify-content:space-between;gap:16px;margin-bottom:6px;flex-wrap:wrap;}
+  h2{font-family:var(--disp);font-weight:800;font-size:26px;margin:0;letter-spacing:.01em;}
+  .section-note{color:var(--text-faint);font-size:12.5px;max-width:560px;margin:0 0 22px;}
+
+  /* token grid */
+  .token-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:10px;}
+  .token-card{
+    border:1px solid var(--border);background:var(--bg-1);border-radius:4px;
+    padding:14px;cursor:pointer;transition:border-color .15s,background .15s;
+    position:relative;
+  }
+  .token-card:hover{border-color:#4a3a2c;}
+  .token-card.selected{border-color:var(--ember-2);background:linear-gradient(180deg,#241610,var(--bg-1));}
+  .token-card .row1{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;}
+  .token-card .sym{font-family:var(--disp);font-weight:800;font-size:17px;}
+  .token-card .addr{font-size:10px;color:var(--text-faint);word-break:break-all;}
+  .token-card .bal{font-size:13px;color:var(--text-dim);}
+  .token-card .bal b{color:var(--text);font-weight:600;}
+  .check{
+    width:17px;height:17px;border:1.5px solid var(--text-faint);border-radius:3px;flex:none;
+    display:flex;align-items:center;justify-content:center;font-size:11px;color:transparent;
+  }
+  .token-card.selected .check{border-color:var(--ember-2);background:var(--ember-2);color:#1a0e06;}
+  .token-card .status{position:absolute;top:14px;right:14px;font-size:10px;color:var(--text-faint);}
+
+  .indexer-bar{
+    display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+    border:1px solid var(--border);background:var(--bg-1);border-radius:4px;
+    padding:11px 14px;margin-bottom:14px;font-size:12px;color:var(--text-dim);
+  }
+  .indexer-bar #indexer-status{flex:1;min-width:200px;}
+  .indexer-bar label{display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text-dim);cursor:pointer;}
+  .indexer-bar input[type=checkbox]{accent-color:var(--ember-2);}
+  .token-card[data-default]::after{
+    content:"базовий";position:absolute;bottom:14px;right:14px;font-size:9px;
+    color:var(--text-faint);text-transform:uppercase;letter-spacing:.06em;
+  }
+  .token-grid.hide-empty .token-card.empty:not([data-default]){display:none;}
+
+  .add-token-row{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;}
+  input[type=text]{
+    font-family:var(--mono);background:var(--bg-2);border:1px solid var(--border);
+    color:var(--text);padding:10px 12px;border-radius:3px;font-size:12.5px;flex:1;min-width:220px;
+  }
+  input[type=text]:focus{outline:none;border-color:var(--ember-2);}
+
+  /* cart / action panel */
+  .cart{
+    position:sticky;bottom:16px;margin-top:26px;
+    background:linear-gradient(180deg,#1a1310,#120d0a);
+    border:1px solid var(--border-hot);border-radius:6px;
+    padding:18px 20px;box-shadow:0 10px 40px rgba(0,0,0,.5);
+  }
+  .cart-top{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap;}
+  .cart-count{font-family:var(--disp);font-weight:800;font-size:20px;}
+  .cart-count span{color:var(--ember-2);}
+  .cart-actions{display:flex;gap:10px;flex-wrap:wrap;}
+  .cart-list{margin-top:12px;font-size:11.5px;color:var(--text-dim);word-break:break-word;}
+  .warn{margin-top:12px;font-size:11.5px;color:var(--ember-3);background:#241407;border:1px solid #4a2c10;padding:10px 12px;border-radius:4px;}
+
+  .log{margin-top:14px;font-size:11.5px;color:var(--text-faint);max-height:140px;overflow:auto;}
+  .log div{padding:3px 0;border-bottom:1px dashed var(--border);}
+  .log .ok{color:var(--ok);}
+  .log .err{color:var(--bad);}
+
+  /* contracts table */
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--border);}
+  th{color:var(--text-faint);font-weight:600;text-transform:uppercase;font-size:10.5px;letter-spacing:.06em;}
+  td.addr{color:var(--text-dim);}
+  td.addr a{color:var(--text-dim);text-decoration:none;}
+  td.addr a:hover{color:var(--ember-3);}
+
+  .callout{
+    border:1px solid var(--border-hot);background:#1a0f09;border-radius:5px;
+    padding:16px 18px;font-size:12.5px;color:var(--text-dim);margin-top:18px;
+  }
+  .callout b{color:var(--ember-3);}
+
+  footer{padding:36px 0 10px;color:var(--text-faint);font-size:11px;}
+  footer a{color:var(--text-faint);}
+
+  @media (max-width:640px){
+    nav{padding:14px 16px;}
+    .wrap{padding:0 16px 60px;}
+  }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="brand">
+    <span class="flame">🔥</span>
+    <div>The Jar <small>unification fee release · неофіційний інструмент</small></div>
+  </div>
+  <div class="nav-links">
+    <a href="https://blog.uniswap.org/unification" target="_blank" rel="noopener">Про UNIfication</a>
+    <a href="https://etherscan.io/address/0xf38521f130fcCF29dB1961597bc5d2B60F995f85" target="_blank" rel="noopener">TokenJar на Etherscan</a>
+  </div>
+  <div id="wallet-area"><button class="btn btn-hot" id="connect-btn">Підключити гаманець</button></div>
+</nav>
+
+<div class="wrap">
+  <header class="hero">
+    <h1>Спалюй UNI.<br>Забирай комісії.</h1>
+    <p class="lede">Комісії протоколу Uniswap (v2 і v3) стікаються в незмінний контракт <b>TokenJar</b>. Забрати їх можна лише спаливши фіксовану кількість <b>UNI</b> через контракт <b>Firepit</b> — за один виклик можна отримати до 20 токенів. Ця сторінка працює напряму з ончейн-контрактами, без бекенду.</p>
+
+    <div class="stat-row">
+      <div class="stat">
+        <div class="k">Поріг спалення</div>
+        <div class="v ember" id="stat-threshold">—</div>
+        <div class="sub">UNI за один release()</div>
+      </div>
+      <div class="stat">
+        <div class="k">Поточний nonce</div>
+        <div class="v" id="stat-nonce">—</div>
+        <div class="sub">Firepit.nonce()</div>
+      </div>
+      <div class="stat">
+        <div class="k">Ваш баланс UNI</div>
+        <div class="v" id="stat-balance">—</div>
+        <div class="sub" id="stat-balance-sub">підключіть гаманець</div>
+      </div>
+      <div class="stat">
+        <div class="k">Дозвіл (allowance)</div>
+        <div class="v" id="stat-allowance">—</div>
+        <div class="sub">на Firepit</div>
+      </div>
+    </div>
+  </header>
+
+  <section id="jar-section">
+    <div class="section-head"><h2>Вміст The Jar</h2></div>
+    <p class="section-note">
+      5 базових токенів нижче показуються завжди. Кнопка «Просканувати блокчейн» — це власний індексатор сторінки:
+      він читає всі події Transfer на адресу TokenJar напряму з RPC-вузла, знаходить усі токени, які туди коли-небудь
+      надходили, і кешує прогрес у вашому браузері — наступного разу дозаповнює лише нові блоки.
+    </p>
+
+    <div class="indexer-bar">
+      <span id="indexer-status">Індекс не завантажено.</span>
+      <label><input type="checkbox" id="show-empty-toggle"> показати порожні токени</label>
+      <button class="btn btn-sm" id="index-btn">🔍 Просканувати блокчейн</button>
+    </div>
+
+    <div class="token-grid hide-empty" id="token-grid"></div>
+
+    <div class="add-token-row">
+      <input type="text" id="new-token-addr" placeholder="Адреса ERC-20 токена (0x...) щоб перевірити його баланс у The Jar">
+      <button class="btn" id="add-token-btn">Додати й перевірити</button>
+    </div>
+  </section>
+
+  <section id="cart-wrap">
+    <div class="section-head"><h2>Клейм</h2></div>
+    <p class="section-note">Оберіть до 20 токенів вище. Перед виконанням переконайтесь, що сумарна вартість обраних токенів перевищує вартість <span id="threshold-inline">4000</span> UNI — інакше операція збиткова.</p>
+
+    <div class="cart">
+      <div class="cart-top">
+        <div class="cart-count"><span id="cart-n">0</span> / 20 токенів обрано</div>
+        <div class="cart-actions">
+          <button class="btn" id="approve-btn" disabled>1. Approve UNI</button>
+          <button class="btn btn-hot" id="release-btn" disabled>2. Спалити й забрати</button>
+        </div>
+      </div>
+      <div class="cart-list" id="cart-list">Нічого не обрано.</div>
+      <div class="warn">⚠️ Це незворотна ончейн-транзакція з реальними коштами. Перевіряйте адреси контрактів самостійно. Немає жодних гарантій прибутковості — все залежить від поточної вартості обраних токенів відносно порогу UNI.</div>
+      <div class="log" id="log"></div>
+    </div>
+  </section>
+
+  <section>
+    <div class="section-head"><h2>Контракти (Ethereum Mainnet)</h2></div>
+    <table>
+      <tr><th>Контракт</th><th>Адреса</th><th>Роль</th></tr>
+      <tr><td>TokenJar</td><td class="addr"><a href="https://etherscan.io/address/0xf38521f130fcCF29dB1961597bc5d2B60F995f85" target="_blank">0xf38521f130fcCF29dB1961597bc5d2B60F995f85</a></td><td>Зберігає всі комісії</td></tr>
+      <tr><td>Firepit (Releaser)</td><td class="addr"><a href="https://etherscan.io/address/0x0D5Cd355e2aBEB8fb1552F56c965B867346d6721" target="_blank">0x0D5Cd355e2aBEB8fb1552F56c965B867346d6721</a></td><td>Спалює UNI, звільняє токени</td></tr>
+      <tr><td>V3FeeAdapter</td><td class="addr"><a href="https://etherscan.io/address/0x5E74C9f42EEd283bFf3744fBD1889d398d40867d" target="_blank">0x5E74C9f42EEd283bFf3744fBD1889d398d40867d</a></td><td>Заводить комісії v3 у Jar</td></tr>
+      <tr><td>UNI</td><td class="addr"><a href="https://etherscan.io/address/0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984" target="_blank">0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984</a></td><td>Токен, що спалюється</td></tr>
+    </table>
+
+    <div class="callout">
+      <b>Як це працює технічно:</b> Firepit.release(nonce, tokens[], recipient) переводить фіксовану кількість UNI на адресу 0x…dead (спалення), після чого TokenJar.release() надсилає вибрані токени вам. Nonce читається безпосередньо перед відправкою транзакції — це офіційна рекомендація Uniswap проти front-running.
+    </div>
+  </section>
+
+  <footer>
+    Неофіційний community-інструмент. Не пов'язаний з Uniswap Labs / Uniswap Foundation. Джерела: docs.uniswap.org/contracts/protocol-fee, github.com/Uniswap/protocol-fees, governance-пропозиції #93–96 на vote.uniswapfoundation.org. Завжди перевіряйте адреси контрактів самостійно перед підписанням транзакцій.
+  </footer>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/ethers/6.13.4/ethers.umd.min.js"></script>
+<script>
+(function(){
+  const CONTRACTS = {
+    tokenJar: "0xf38521f130fcCF29dB1961597bc5d2B60F995f85",
+    firepit:  "0x0D5Cd355e2aBEB8fb1552F56c965B867346d6721",
+    uni:      "0x1f9840a85d5aF5bf1D1762F925BDADdC4201F984",
+  };
+  const MAX_RELEASE = 20;
+  const PUBLIC_RPC = "https://ethereum-rpc.publicnode.com";
+
+  const FIREPIT_ABI = [
+    "function threshold() view returns (uint256)",
+    "function nonce() view returns (uint256)",
+    "function release(uint256 _nonce, address[] assets, address recipient)"
+  ];
+  const ERC20_ABI = [
+    "function balanceOf(address) view returns (uint256)",
+    "function approve(address,uint256) returns (bool)",
+    "function allowance(address,address) view returns (uint256)",
+    "function decimals() view returns (uint8)",
+    "function symbol() view returns (string)"
+  ];
+
+  const DEFAULT_TOKENS = [
+    { symbol: "WETH", address: "0xC02aaA39b223FE8D0A0e5C4F27eAD9083C756Cc2", isDefault:true },
+    { symbol: "USDC", address: "0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48", isDefault:true },
+    { symbol: "USDT", address: "0xdAC17F958D2ee523a2206206994597C13D831ec7", isDefault:true },
+    { symbol: "DAI",  address: "0x6B175474E89094C44Da98b954EedeAC495271d0F", isDefault:true },
+    { symbol: "WBTC", address: "0x2260FAC5E5542a773Aa44fBCfeDf7C193bc2C599", isDefault:true },
+  ];
+
+  const INDEX_CACHE_KEY = "tokenjar_index_v1";
+  const TRANSFER_TOPIC = "0xddf252ad1be2c89b69c2b068fc378daa952ba7f163c4a11628f55a4df523b3ef";
+
+  let readProvider = new ethers.JsonRpcProvider(PUBLIC_RPC);
+  let browserProvider = null;
+  let signer = null;
+  let userAddr = null;
+  let selected = new Map(); // address(lower) -> {symbol, address}
+  let tokens = new Map();   // address(lower) -> {symbol,address,balanceRaw,decimals}
+
+  const $ = id => document.getElementById(id);
+  const log = (msg, cls) => {
+    const el = document.createElement("div");
+    el.className = cls || "";
+    el.textContent = msg;
+    $("log").prepend(el);
+  };
+  const short = a => a.slice(0,6)+"…"+a.slice(-4);
+
+  function firepitRO(){ return new ethers.Contract(CONTRACTS.firepit, FIREPIT_ABI, readProvider); }
+  function uniRO(){ return new ethers.Contract(CONTRACTS.uni, ERC20_ABI, readProvider); }
+  function erc20RO(addr){ return new ethers.Contract(addr, ERC20_ABI, readProvider); }
+
+  async function loadHeaderStats(){
+    try{
+      const fp = firepitRO();
+      const [threshold, nonce] = await Promise.all([fp.threshold(), fp.nonce()]);
+      const thr = ethers.formatUnits(threshold, 18);
+      $("stat-threshold").textContent = Number(thr).toLocaleString("uk-UA");
+      $("threshold-inline").textContent = Number(thr).toLocaleString("uk-UA");
+      $("stat-nonce").textContent = nonce.toString();
+    }catch(e){
+      $("stat-threshold").textContent = "—";
+      log("Не вдалося прочитати threshold/nonce: " + (e.shortMessage||e.message), "err");
+    }
+  }
+
+  async function loadUserStats(){
+    if(!userAddr) return;
+    try{
+      const uni = uniRO();
+      const [bal, allow] = await Promise.all([
+        uni.balanceOf(userAddr),
+        uni.allowance(userAddr, CONTRACTS.firepit)
+      ]);
+      $("stat-balance").textContent = Number(ethers.formatUnits(bal,18)).toLocaleString("uk-UA",{maximumFractionDigits:2});
+      $("stat-balance-sub").textContent = short(userAddr);
+      $("stat-allowance").textContent = allow > 10n**30n ? "∞" : Number(ethers.formatUnits(allow,18)).toLocaleString("uk-UA",{maximumFractionDigits:2});
+      updateActionButtons();
+    }catch(e){
+      log("Не вдалося прочитати баланс UNI: "+(e.shortMessage||e.message),"err");
+    }
+  }
+
+  function renderTokenCard(t){
+    const key = t.address.toLowerCase();
+    let card = document.querySelector(`.token-card[data-key="${key}"]`);
+    if(!card){
+      card = document.createElement("div");
+      card.className = "token-card";
+      card.dataset.key = key;
+      if(t.isDefault) card.setAttribute("data-default","1");
+      card.innerHTML = `
+        <div class="status">перевірка…</div>
+        <div class="row1"><span class="sym">${t.symbol}</span><span class="check">✓</span></div>
+        <div class="addr">${t.address}</div>
+        <div class="bal">у Jar: <b class="bal-val">—</b></div>
+      `;
+      card.addEventListener("click", () => toggleSelect(key));
+      $("token-grid").appendChild(card);
+    }
+    return card;
+  }
+
+  async function refreshTokenBalance(t){
+    const key = t.address.toLowerCase();
+    const card = renderTokenCard(t);
+    const statusEl = card.querySelector(".status");
+    try{
+      const c = erc20RO(t.address);
+      const [bal, decimals, symbol] = await Promise.all([
+        c.balanceOf(CONTRACTS.tokenJar),
+        c.decimals().catch(()=>18),
+        t.symbol ? Promise.resolve(t.symbol) : c.symbol().catch(()=> "TOKEN")
+      ]);
+      tokens.set(key, {symbol, address: t.address, balanceRaw: bal, decimals, isDefault: !!t.isDefault});
+      card.querySelector(".sym").textContent = symbol;
+      card.querySelector(".bal-val").textContent = Number(ethers.formatUnits(bal, decimals)).toLocaleString("uk-UA",{maximumFractionDigits:6});
+      statusEl.textContent = bal > 0n ? "" : "порожньо";
+      card.classList.toggle("empty", bal === 0n);
+    }catch(e){
+      statusEl.textContent = "помилка читання";
+      log(`Не вдалося прочитати баланс ${t.symbol||t.address}: `+(e.shortMessage||e.message), "err");
+    }
+  }
+
+  function toggleSelect(key){
+    const card = document.querySelector(`.token-card[data-key="${key}"]`);
+    const t = tokens.get(key);
+    if(!t) return;
+    if(selected.has(key)){
+      selected.delete(key);
+      card.classList.remove("selected");
+    }else{
+      if(selected.size >= MAX_RELEASE){
+        log(`Можна обрати максимум ${MAX_RELEASE} токенів за один release()`, "err");
+        return;
+      }
+      selected.set(key, t);
+      card.classList.add("selected");
+    }
+    renderCart();
+    updateActionButtons();
+  }
+
+  function renderCart(){
+    $("cart-n").textContent = selected.size;
+    if(selected.size === 0){
+      $("cart-list").textContent = "Нічого не обрано.";
+      return;
+    }
+    $("cart-list").textContent = [...selected.values()].map(t=>t.symbol).join(", ");
+  }
+
+  function updateActionButtons(){
+    const hasSel = selected.size > 0;
+    $("release-btn").disabled = !(hasSel && userAddr && signer);
+    $("approve-btn").disabled = !(userAddr && signer);
+  }
+
+  async function connectWallet(){
+    if(!window.ethereum){
+      log("MetaMask (або інший інжектований гаманець) не знайдено.", "err");
+      alert("Не знайдено гаманець у браузері. Встановіть MetaMask або подібне розширення.");
+      return;
+    }
+    try{
+      browserProvider = new ethers.BrowserProvider(window.ethereum);
+      await browserProvider.send("eth_requestAccounts", []);
+      const network = await browserProvider.getNetwork();
+      if(network.chainId !== 1n){
+        log("Увага: гаманець підключено не до Ethereum Mainnet (chainId="+network.chainId+"). Перемкніть мережу.", "err");
+      }
+      signer = await browserProvider.getSigner();
+      userAddr = await signer.getAddress();
+      $("wallet-area").innerHTML = `<div id="wallet-badge">🟢 ${short(userAddr)}</div>`;
+      log("Гаманець підключено: "+userAddr, "ok");
+      await loadUserStats();
+      updateActionButtons();
+    }catch(e){
+      log("Підключення скасовано або не вдалося: "+(e.shortMessage||e.message), "err");
+    }
+  }
+
+  async function doApprove(){
+    if(!signer) return;
+    try{
+      $("approve-btn").disabled = true;
+      const uniW = new ethers.Contract(CONTRACTS.uni, ERC20_ABI, signer);
+      const fp = firepitRO();
+      const threshold = await fp.threshold();
+      log("Надсилаю approve() на "+ethers.formatUnits(threshold,18)+" UNI…");
+      const tx = await uniW.approve(CONTRACTS.firepit, threshold);
+      log("Tx відправлено: "+tx.hash);
+      await tx.wait();
+      log("Approve підтверджено ✓", "ok");
+      await loadUserStats();
+    }catch(e){
+      log("Помилка approve: "+(e.shortMessage||e.message), "err");
+    }finally{
+      updateActionButtons();
+    }
+  }
+
+  async function doRelease(){
+    if(!signer || selected.size===0) return;
+    try{
+      $("release-btn").disabled = true;
+      const fpW = new ethers.Contract(CONTRACTS.firepit, FIREPIT_ABI, signer);
+      const fpR = firepitRO();
+      // читаємо nonce щойно перед відправкою — офіційна рекомендація проти front-running
+      const nonce = await fpR.nonce();
+      const assets = [...selected.values()].map(t=>t.address);
+      log(`Викликаю release(nonce=${nonce}, ${assets.length} токенів, recipient=${short(userAddr)})…`);
+      const tx = await fpW.release(nonce, assets, userAddr);
+      log("Tx відправлено: "+tx.hash);
+      await tx.wait();
+      log("Комісії отримано, UNI спалено ✓", "ok");
+      selected.forEach((_,k)=> document.querySelector(`.token-card[data-key="${k}"]`)?.classList.remove("selected"));
+      selected.clear();
+      renderCart();
+      await loadUserStats();
+      await loadHeaderStats();
+      [...tokens.values()].forEach(refreshTokenBalance);
+    }catch(e){
+      log("Помилка release(): "+(e.shortMessage||e.message), "err");
+    }finally{
+      updateActionButtons();
+    }
+  }
+
+  // ---------- Власний ончейн-індексатор ----------
+  function loadCache(){
+    try{ return JSON.parse(localStorage.getItem(INDEX_CACHE_KEY) || "null"); }
+    catch{ return null; }
+  }
+  function saveCache(obj){
+    try{ localStorage.setItem(INDEX_CACHE_KEY, JSON.stringify(obj)); }catch(e){ /* сховище недоступне — пропускаємо */ }
+  }
+  function setIndexerStatus(msg){ $("indexer-status").textContent = msg; }
+
+  // Оцінює номер блоку на задану дату лінійною екстраполяцією за середнім часом блоку
+  async function estimateBlockAtTimestamp(targetTs){
+    const latest = await readProvider.getBlock("latest");
+    const refNum = Math.max(0, latest.number - 200000);
+    const older = await readProvider.getBlock(refNum);
+    const secsPerBlock = (latest.timestamp - older.timestamp) / (latest.number - older.number || 1);
+    const blocksAgo = Math.floor((latest.timestamp - targetTs) / (secsPerBlock || 12));
+    return Math.max(0, latest.number - blocksAgo);
+  }
+
+  // Сканує Transfer(...) логи, де отримувач ("to") = TokenJar, адаптивними шматками блоків
+  async function scanLogs(fromBlock, toBlock, onProgress){
+    const topicTo = ethers.zeroPadValue(ethers.getAddress(CONTRACTS.tokenJar), 32);
+    const found = new Set();
+    let chunk = 20000;
+    let cur = fromBlock;
+    while(cur <= toBlock){
+      const end = Math.min(cur + chunk - 1, toBlock);
+      try{
+        const logs = await readProvider.getLogs({
+          fromBlock: cur, toBlock: end,
+          topics: [TRANSFER_TOPIC, null, topicTo]
+        });
+        logs.forEach(l => found.add(l.address.toLowerCase()));
+        onProgress(cur, end, toBlock, found.size);
+        cur = end + 1;
+        chunk = Math.min(Math.floor(chunk * 1.3), 50000);
+      }catch(e){
+        if(chunk <= 500){
+          // занадто дрібний шматок все одно падає — пропускаємо його, щоб не зациклитись
+          onProgress(cur, end, toBlock, found.size, e);
+          cur = end + 1;
+        }else{
+          chunk = Math.floor(chunk / 2);
+        }
+      }
+    }
+    return found;
+  }
+
+  function sortGrid(){
+    const grid = $("token-grid");
+    const cards = [...grid.children];
+    cards.sort((a, b) => {
+      const defA = a.hasAttribute("data-default"), defB = b.hasAttribute("data-default");
+      if(defA !== defB) return defA ? -1 : 1;
+      const ta = tokens.get(a.dataset.key), tb = tokens.get(b.dataset.key);
+      const emptyA = !ta || ta.balanceRaw === 0n, emptyB = !tb || tb.balanceRaw === 0n;
+      if(emptyA !== emptyB) return emptyA ? 1 : -1;
+      return (ta?.symbol || "").localeCompare(tb?.symbol || "");
+    });
+    cards.forEach(c => grid.appendChild(c));
+  }
+
+  async function hydrateDiscoveredTokens(addrs){
+    const todo = addrs.filter(a => !tokens.has(a));
+    const CONCURRENCY = 8;
+    for(let i = 0; i < todo.length; i += CONCURRENCY){
+      await Promise.all(todo.slice(i, i + CONCURRENCY).map(a =>
+        refreshTokenBalance({ address: ethers.getAddress(a) })
+      ));
+    }
+    sortGrid();
+  }
+
+  async function runIndex(forceFull){
+    $("index-btn").disabled = true;
+    try{
+      const cache = forceFull ? null : loadCache();
+      const latest = await readProvider.getBlockNumber();
+      const known = new Set(cache?.tokens || []);
+      let fromBlock;
+
+      if(cache && typeof cache.lastBlock === "number"){
+        fromBlock = cache.lastBlock + 1;
+        if(fromBlock > latest){
+          setIndexerStatus(`Індекс актуальний: ${known.size} токенів, до блоку ${latest.toLocaleString()}.`);
+          $("index-btn").disabled = false;
+          return;
+        }
+        setIndexerStatus(`Дозаповнюю індекс: блоки ${fromBlock.toLocaleString()} → ${latest.toLocaleString()}…`);
+      }else{
+        setIndexerStatus("Перший запуск: оцінюю блок деплою контракту…");
+        // безпечний запас — трохи раніше очікуваної дати деплою (листопад 2025)
+        fromBlock = Math.max(0, (await estimateBlockAtTimestamp(Date.UTC(2025, 10, 1) / 1000)) - 20000);
+        setIndexerStatus(`Повне сканування: блоки ${fromBlock.toLocaleString()} → ${latest.toLocaleString()} (перший раз може зайняти 1–2 хв)…`);
+      }
+
+      const newFound = await scanLogs(fromBlock, latest, (cur, end, total, count, err) => {
+        const span = Math.max(1, total - fromBlock);
+        const pct = Math.min(100, Math.round(((end - fromBlock) / span) * 100));
+        setIndexerStatus(
+          `Сканую блоки ${cur.toLocaleString()}–${end.toLocaleString()} з ${total.toLocaleString()} (${pct}%) · знайдено ${known.size + count} токенів` +
+          (err ? " · пропущено проблемний діапазон" : "")
+        );
+      });
+
+      newFound.forEach(a => known.add(a));
+      saveCache({ lastBlock: latest, tokens: [...known] });
+      setIndexerStatus(`Індекс оновлено до блоку ${latest.toLocaleString()} · ${known.size} унікальних токенів за весь час.`);
+      await hydrateDiscoveredTokens([...known]);
+    }catch(e){
+      setIndexerStatus("Помилка індексації: " + (e.shortMessage || e.message));
+      log("Помилка індексації: " + (e.shortMessage || e.message), "err");
+    }finally{
+      $("index-btn").disabled = false;
+    }
+  }
+
+  async function addCustomToken(){
+    const raw = $("new-token-addr").value.trim();
+    if(!ethers.isAddress(raw)){
+      log("Невірна адреса токена.", "err");
+      return;
+    }
+    $("new-token-addr").value = "";
+    await refreshTokenBalance({address: ethers.getAddress(raw)});
+  }
+
+  $("connect-btn").addEventListener("click", connectWallet);
+  $("approve-btn").addEventListener("click", doApprove);
+  $("release-btn").addEventListener("click", doRelease);
+  $("add-token-btn").addEventListener("click", addCustomToken);
+  $("new-token-addr").addEventListener("keydown", e=>{ if(e.key==="Enter") addCustomToken(); });
+  $("index-btn").addEventListener("click", () => runIndex(false));
+  $("show-empty-toggle").addEventListener("change", e => {
+    $("token-grid").classList.toggle("hide-empty", !e.target.checked);
+  });
+
+  if(window.ethereum){
+    window.ethereum.on?.("accountsChanged", ()=>location.reload());
+    window.ethereum.on?.("chainChanged", ()=>location.reload());
+  }
+
+  loadHeaderStats();
+  DEFAULT_TOKENS.forEach(t => refreshTokenBalance(t));
+
+  // Автоматично дозаповнюємо індекс новими блоками при кожному відкритті сторінки,
+  // якщо раніше вже було повне сканування (кеш у localStorage).
+  const existingCache = loadCache();
+  if(existingCache){
+    runIndex(false);
+  }else{
+    setIndexerStatus(`Індекс порожній. Натисніть «Просканувати блокчейн», щоб знайти всі токени в The Jar (перший раз — довше).`);
+  }
+})();
+</script>
+</body>
+</html>
